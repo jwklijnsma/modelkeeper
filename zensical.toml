@@ -27,6 +27,7 @@ nav = [
     { "Cache of ollama.com" = "guide/cache.md" },
     { "Ollama servers" = "guide/servers.md" },
     { "Users and roles" = "guide/users.md" },
+    { "Single sign-on" = "guide/sso.md" },
   ] },
   { "Security" = "security.md" },
   { "Reference" = [

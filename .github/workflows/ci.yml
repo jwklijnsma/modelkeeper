@@ -61,6 +61,11 @@ jobs:
           cargo build --locked -p modelkeeper-registry
           "$RUNNER_TEMP/venv/bin/python" registry/tests/test_registry.py -v
 
+      - name: Single sign-on over real HTTP
+        run: |
+          cargo build --locked
+          python3 tests/test_sso.py -v
+
   shell:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -88,6 +93,7 @@ jobs:
           render
           render --set registry.ingress.enabled=true --set panel.ingress.enabled=true --set metrics.serviceMonitor.enabled=true
           render --set panel.database.type=postgres --set panel.database.url=postgres://u:p@db/mk --set networkPolicy.enabled=false
+          render --set sso.enabled=true --set sso.issuer=https://auth.example.net/ --set sso.adminGroups='{admins,ops}'
           render --set existingSecret=mine --set registry.persistence.existingClaim=models --set panel.persistence.existingClaim=panel
       - name: Settings that cannot work are refused
         run: |

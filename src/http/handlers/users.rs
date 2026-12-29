@@ -13,7 +13,7 @@ pub async fn index() -> laravel::Result<View> {
         .get()
         .await?
         .iter()
-        .map(|u| json!({ "user": u, "two_factor": u.has_two_factor() }))
+        .map(|u| json!({ "user": u, "two_factor": u.has_two_factor(), "sso": u.sso_id.is_some() && u.password.is_none() }))
         .collect();
     Ok(view("users.index", data! { users }))
 }

@@ -32,6 +32,9 @@ cargo test --workspace
 pip install cryptography
 cargo build -p modelkeeper-registry && python3 registry/tests/test_registry.py
 
+# single sign-on, with a small OpenID Connect provider
+cargo build && python3 tests/test_sso.py
+
 # everything in containers, with two real Ollama servers
 MK_E2E_BUILD=1 tests/e2e/run.sh
 tests/e2e/run.sh down

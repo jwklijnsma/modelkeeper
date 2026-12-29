@@ -5,12 +5,15 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 use laravel::view::View;
 
+use crate::config::modelkeeper::settings;
 use crate::http::handlers::dashboard;
 use crate::models::{AuditLog, User};
 
 #[laravel::auth::page(login)]
 pub async fn show_login() -> View {
-    view("auth.login", ())
+    let settings = settings();
+    let sso = settings.sso_client().is_some().then_some(settings.sso_name);
+    view("auth.login", data! { sso })
 }
 
 #[laravel::input]
@@ -36,7 +39,7 @@ pub async fn login(auth: Auth<User>, Valid(form): Valid<Login>) -> laravel::Resu
         invalid!(email => "These credentials do not match our records.");
     }
     auth.login(&user).with_two_factor().remember(form.remember).await?;
-    signed_in(user).await
+    signed_in(user, "").await
 }
 
 #[laravel::auth::page(two_factor_challenge)]
@@ -61,14 +64,14 @@ pub async fn challenge(two_factor: TwoFactor<User>, Valid(form): Valid<Challenge
         return Err(error);
     }
     match user {
-        Some(user) => signed_in(user).await,
+        Some(user) => signed_in(user, "").await,
         None => Ok(Redirect::intended(dashboard::index, ())),
     }
 }
 
-async fn signed_in(mut user: User) -> laravel::Result<Redirect> {
+pub async fn signed_in(mut user: User, how: &str) -> laravel::Result<Redirect> {
     update!(user { last_login_at: laravel::now() }).await?;
-    AuditLog::write_as(Some(user.email), "login", "", "").await?;
+    AuditLog::write_as(Some(user.email), "login", "", how).await?;
     Ok(Redirect::intended(dashboard::index, ()))
 }
 

@@ -6,6 +6,7 @@ pub mod clients;
 pub mod dashboard;
 pub mod projects;
 pub mod servers;
+pub mod sso;
 pub mod tags;
 pub mod transfers;
 pub mod users;

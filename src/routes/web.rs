@@ -2,7 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account, audit, auth, catalog, clients, dashboard, projects, servers, tags, transfers, users,
+    account, audit, auth, catalog, clients, dashboard, projects, servers, sso, tags, transfers, users,
 };
 use crate::http::middleware::{admins_only, check_account, operators_only};
 
@@ -12,6 +12,8 @@ pub fn routes(route: &mut Router) {
         route.post("/login", auth::login);
         route.get("/two-factor", auth::show_challenge);
         route.post("/two-factor", auth::challenge);
+        route.get("/auth/login", sso::redirect);
+        route.get("/auth/callback", sso::callback);
     });
 
     route.middleware((Authenticate, check_account)).group(|route| {

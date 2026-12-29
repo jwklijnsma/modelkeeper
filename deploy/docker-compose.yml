@@ -37,6 +37,15 @@ services:
       MK_REGISTRY_URL: http://registry:5001
       MK_REGISTRY_TOKEN: ${MK_REGISTRY_TOKEN:?set MK_REGISTRY_TOKEN in deploy/.env}
       MK_PUBLIC_URL: ${MK_PUBLIC_URL:?set MK_PUBLIC_URL in deploy/.env}
+      # Single sign-on, off while the issuer is empty
+      MK_OIDC_ISSUER: ${MK_OIDC_ISSUER:-}
+      MK_OIDC_CLIENT_ID: ${MK_OIDC_CLIENT_ID:-}
+      MK_OIDC_CLIENT_SECRET: ${MK_OIDC_CLIENT_SECRET:-}
+      MK_OIDC_NAME: ${MK_OIDC_NAME:-single sign-on}
+      MK_OIDC_ALLOWED_GROUPS: ${MK_OIDC_ALLOWED_GROUPS:-}
+      MK_OIDC_OPERATOR_GROUPS: ${MK_OIDC_OPERATOR_GROUPS:-}
+      MK_OIDC_ADMIN_GROUPS: ${MK_OIDC_ADMIN_GROUPS:-}
+      MK_OIDC_LINK_BY_EMAIL: ${MK_OIDC_LINK_BY_EMAIL:-false}
     volumes: [panel:/data]
     ports: ["${MK_PANEL_PORT:-8080}:8080"]
     depends_on: [registry]

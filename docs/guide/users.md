@@ -9,6 +9,8 @@
 Users are for the GUI only. What a *server* may do is set under
 [Clients](projects.md#clients).
 
+To let people sign in with an account they have already, see [Single sign-on](sso.md).
+
 ## Two-factor authentication
 
 Everyone can turn it on under **Account and security** with an authenticator app. With

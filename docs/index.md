@@ -9,7 +9,7 @@ images, for models. Your servers keep using the normal `ollama push` and `ollama
 - **A web GUI** with every model, tag and size, and which of your servers has which version.
 - **Send a model to your servers** from the GUI, or store a model of a server in the registry.
 - **Cleanup** of files no model uses any more, size limits per project, an audit log,
-  two-factor sign-in and Prometheus metrics.
+  two-factor or [single sign-on](guide/sso.md) (OpenID Connect) and Prometheus metrics.
 
 Written in Rust: the GUI with [Laravel for Rust](https://laravel.com/rust), the registry as a
 separate program that keeps serving models when the GUI is down.

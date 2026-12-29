@@ -15,8 +15,21 @@ admin:
 security:
   require2fa: true          # every user must set up two-factor authentication
 
-# Bring your own Secret with the keys app-key, registry-token, admin-password and (for
-# PostgreSQL) database-url instead of the generated one.
+# Single sign-on with an OpenID Connect provider such as authentik or Keycloak.
+# Its callback URL is <panelUrl>/auth/callback.
+sso:
+  enabled: false
+  name: "single sign-on"    # on the button: Sign in with ...
+  issuer: ""                # https://auth.example.net/application/o/modelkeeper/
+  clientId: modelkeeper
+  clientSecret: ""
+  allowedGroups: []         # empty: everybody the provider lets through
+  operatorGroups: []        # with this one or the next set, groups decide the roles
+  adminGroups: []
+  linkByEmail: false        # see https://jwklijnsma.github.io/modelkeeper/guide/sso/
+
+# Bring your own Secret with the keys app-key, registry-token, admin-password and, when used,
+# database-url (PostgreSQL) and oidc-client-secret instead of the generated one.
 existingSecret: ""
 
 registry:

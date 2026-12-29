@@ -24,7 +24,12 @@ pub async fn show(
     let qr = qr.map(|svg| format!("data:image/svg+xml,{}", percent_encode(&svg)));
     let has_two_factor = user.has_two_factor();
     let required = settings().require_2fa;
-    Ok(view("account", data! { user, has_two_factor, recovery_codes, codes_left, qr, secret, required }))
+    let has_password = user.password.is_some();
+    let sso = user.sso_id.is_some().then(|| settings().sso_name);
+    Ok(view(
+        "account",
+        data! { user, has_two_factor, recovery_codes, codes_left, qr, secret, required, has_password, sso },
+    ))
 }
 
 /// For a data: URL in an <img>, which the content security policy allows (inline SVG styles are not).

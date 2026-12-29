@@ -12,6 +12,8 @@
   <button type="button" class="btn small" data-copy="codes">Copy codes</button>
 </div>
 {% endif %}
+{% if sso %}<p class="muted">Your account is linked to {{ sso }}. {% if not has_password %}It has no password of its own, so the two-factor authentication of {{ sso }} applies.{% else %}The two-factor authentication below is for signing in with your password.{% endif %}</p>{% endif %}
+{% if has_password %}
 <div class="two">
   <div class="card">
     <h2>Two-factor authentication</h2>
@@ -58,4 +60,5 @@
     </form>
   </div>
 </div>
+{% endif %}
 {% endblock %}
