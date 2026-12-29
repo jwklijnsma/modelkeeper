@@ -123,6 +123,20 @@ fn remove(path: &Path) -> io::Result<bool> {
     }
 }
 
+/// Feeds everything `from` has to the hasher.
+pub fn hash_into(from: &mut impl io::Read, hasher: &mut sha2::Sha256) -> io::Result<()> {
+    use sha2::Digest;
+    let mut buffer = vec![0; 1024 * 1024];
+    loop {
+        match from.read(&mut buffer) {
+            Ok(0) => return Ok(()),
+            Ok(n) => hasher.update(&buffer[..n]),
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+}
+
 /// Written next to the target and renamed, so a reader never sees half a file.
 pub fn write_atomic(path: &Path, data: &[u8]) -> io::Result<()> {
     let dir = path.parent().expect("a file has a directory");

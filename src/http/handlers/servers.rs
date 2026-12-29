@@ -141,7 +141,7 @@ pub async fn destroy(server: Server) -> laravel::Result<Redirect> {
     Ok(redirect!(index).with("ok", format!("Server {name} removed here. Its models stay where they are.")))
 }
 
-fn check_url(url: &str) -> laravel::Result<String> {
+pub fn check_url(url: &str) -> laravel::Result<String> {
     let url = url.trim().trim_end_matches('/');
     let host = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://")).unwrap_or_default();
     if host.is_empty() || host.contains(['/', '?', '#', '@', ' ']) {

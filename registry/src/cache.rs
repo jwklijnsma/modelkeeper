@@ -359,7 +359,7 @@ impl Cache {
             let (store, p) = (cache.store.clone(), part.clone());
             let result = blocking(move || -> io::Result<bool> {
                 let mut hasher = Sha256::new();
-                io::copy(&mut fs::File::open(&p.path)?, &mut hasher)?;
+                crate::store::hash_into(&mut fs::File::open(&p.path)?, &mut hasher)?;
                 let good = hex::encode(hasher.finalize()) == p.hex;
                 if good {
                     store.adopt(&p.path, &p.hex)?;

@@ -38,6 +38,12 @@ impl Project {
         self.kind == ProjectKind::Cache
     }
 
+    /// The same rule as in the form (http/handlers/projects.rs).
+    pub fn valid_name(name: &str) -> bool {
+        let good = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_';
+        !name.is_empty() && name.len() <= 80 && !name.starts_with(['-', '_']) && name.chars().all(good)
+    }
+
     /// The projects a model can be stored in by hand.
     pub async fn hosted_names() -> laravel::Result<Vec<String>> {
         Project::query()

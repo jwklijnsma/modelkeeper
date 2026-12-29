@@ -159,6 +159,16 @@ has ollama-2 "$OURS" || { sed 's/<[^>]*>//g' "$PAGE" | grep -v '^ *$' >&2; fail 
 page /models/team/embedder/v1
 [ "$(grep -c 'Has this version' "$PAGE")" = 2 ] || fail "the GUI does not see the version on both servers"
 
+step "The set-up command does nothing twice"
+setup() {
+  "${COMPOSE[@]}" exec -T panel modelkeeper-entrypoint modelkeeper:server ollama-1 http://ollama-1:11434 \
+    --key "$("${COMPOSE[@]}" exec -T ollama-1 cat /root/.ollama/id_ed25519.pub)" --push scripted
+}
+answer="$(setup)"
+grep -q 'added the project scripted' <<<"$answer" || fail "expected a new project, got: $answer"
+answer="$(setup)"
+grep -q 'Nothing to do' <<<"$answer" || fail "expected no changes, got: $answer"
+
 step "Store a model of a server in the registry from the GUI"
 page /servers; id="$(grep -o '/servers/[0-9]*"><b>ollama-1' "$PAGE" | grep -o '[0-9]*' | head -n1)"
 ollama ollama-1 cp "$CACHED" imported:v3

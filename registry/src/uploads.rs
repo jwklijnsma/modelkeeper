@@ -145,7 +145,7 @@ impl Upload {
         let path = self.path.clone();
         blocking(move || {
             let mut hasher = Sha256::new();
-            io::copy(&mut io::Read::take(fs::File::open(path)?, length), &mut hasher)?;
+            crate::store::hash_into(&mut io::Read::take(fs::File::open(path)?, length), &mut hasher)?;
             Ok(hasher)
         })
         .await
