@@ -7,7 +7,7 @@ for models. Your servers keep using the normal `ollama push` and `ollama pull`.
 - **A cache of ollama.com**: the first server downloads a model, the others get it from your network.
 - **A web GUI** with every model, tag and size, and which server has which version.
 - **Send a model to your servers** from the GUI, or store a model of a server in the registry.
-- **Cleanup**, size limits, an audit log, two-factor sign-in and Prometheus metrics.
+- **Cleanup**, size limits, an audit log, two-factor or single sign-on (OpenID Connect) and Prometheus metrics.
 
 Written in Rust. The GUI uses [Laravel for Rust](https://laravel.com/rust) (beta); the registry is a
 separate program that keeps serving models when the GUI is down.

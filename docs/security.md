@@ -9,6 +9,8 @@
 - **Unknown servers** can pull from public projects and nothing else.
 - **People** sign in to the GUI with a password of at least 12 characters and, if you want, a
   second factor. Five attempts per minute are allowed.
+- **With [single sign-on](guide/sso.md)** the provider checks the password and the second factor. The
+  registry of who may do what stays here, or follows the groups at the provider.
 - **The admin API** (port 5001) accepts only `MK_REGISTRY_TOKEN`. Do not publish that port. The
   Compose file does not, and the Helm chart puts a network policy in front of it.
 

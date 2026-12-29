@@ -4,7 +4,7 @@ use laravel::http::{Next, middleware};
 use laravel::prelude::*;
 
 use crate::config::modelkeeper::settings;
-use crate::http::handlers::{account, auth};
+use crate::http::handlers::{account, auth, sso};
 use crate::models::{Role, User};
 
 /// No framing, no inline scripts or styles, no copies of pages in the browser's cache.
@@ -53,7 +53,12 @@ pub async fn share_page_data(request: Request, next: Next) -> laravel::Result<Re
 /// Signs out disabled accounts, and keeps people on their account page until they have set up
 /// two-factor authentication when that is mandatory.
 #[middleware]
-pub async fn check_account(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
+pub async fn check_account(
+    auth: Auth<User>,
+    session: Session,
+    request: Request,
+    next: Next,
+) -> laravel::Result<Response> {
     let Some(user) = auth.user().await? else {
         return Ok(next.run(request).await);
     };
@@ -62,7 +67,9 @@ pub async fn check_account(auth: Auth<User>, request: Request, next: Next) -> la
         return Ok(redirect!(auth::show_login).with("warn", "This account is disabled.").into_response());
     }
     let own_page = request.path().starts_with("/account") || request.path() == "/logout";
-    if settings().require_2fa && !user.has_two_factor() && !own_page {
+    // With single sign-on the second factor is up to the provider...
+    let by_sso = session.get::<bool>(sso::SESSION_KEY).unwrap_or(false);
+    if settings().require_2fa && !user.has_two_factor() && !by_sso && !own_page {
         let message = "Two-factor authentication is required here. Set it up to continue.";
         return Ok(redirect!(account::show).with("warn", message).into_response());
     }

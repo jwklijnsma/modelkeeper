@@ -72,6 +72,26 @@ affinity: {{- toYaml . | nindent 2 }}
   valueFrom: { secretKeyRef: { name: {{ include "mk.secret" . }}, key: registry-token } }
 - name: MK_PUBLIC_URL
   value: {{ .Values.registry.publicUrl | quote }}
+{{- with .Values.sso }}
+{{- if .enabled }}
+- name: MK_OIDC_ISSUER
+  value: {{ required "sso.issuer is required" .issuer | quote }}
+- name: MK_OIDC_CLIENT_ID
+  value: {{ .clientId | quote }}
+- name: MK_OIDC_CLIENT_SECRET
+  valueFrom: { secretKeyRef: { name: {{ include "mk.secret" $ }}, key: oidc-client-secret } }
+- name: MK_OIDC_NAME
+  value: {{ .name | quote }}
+- name: MK_OIDC_ALLOWED_GROUPS
+  value: {{ join "," .allowedGroups | quote }}
+- name: MK_OIDC_OPERATOR_GROUPS
+  value: {{ join "," .operatorGroups | quote }}
+- name: MK_OIDC_ADMIN_GROUPS
+  value: {{ join "," .adminGroups | quote }}
+- name: MK_OIDC_LINK_BY_EMAIL
+  value: {{ .linkByEmail | quote }}
+{{- end }}
+{{- end }}
 {{- if eq .Values.panel.database.type "postgres" }}
 - name: DB_CONNECTION
   value: postgres

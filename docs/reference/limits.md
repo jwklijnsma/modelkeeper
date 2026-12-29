@@ -4,7 +4,8 @@ What this version does not do. Plan around these.
 
 ## Not there yet
 
-- **Single sign-on** (OIDC) and an API for automating the GUI.
+- **An API** for automating the GUI. One command [adds servers](../guide/servers.md#from-a-script).
+- **Signing out everywhere.** Signing out here does not sign you out at the single sign-on provider.
 - **Copies between two registries**, and more than one registry on the same storage.
 - **S3 storage.** Models are files on a disk or NFS share.
 - **Schedules**, such as "keep these servers on the newest `team/assistant`". Sending a model is

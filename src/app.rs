@@ -8,6 +8,7 @@ use crate::http::middleware::{browser_hardening, share_page_data};
 use crate::models::User;
 use crate::routes;
 use crate::services::registry::RegistryError;
+use crate::services::sso;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -17,6 +18,9 @@ pub fn configure() -> ApplicationBuilder {
         .with_schema(laravel::db::schema!("database/schema"))
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
+        })
+        .with_services(|app| {
+            app.social().extend(sso::PROVIDER, |_| sso::Oidc);
         })
         .with_routing(|routing, _| {
             routing.web(routes::web::routes).health("/up");

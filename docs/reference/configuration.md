@@ -29,6 +29,7 @@ Everything is set with environment variables. The names used in `deploy/.env` ar
 | `MK_PUBLIC_URL` | `http://localhost:5000` | Address your servers use for the registry |
 | `MK_REQUIRE_2FA` | `false` | Everyone must set up two-factor authentication |
 | `MK_ADMIN_EMAIL`, `MK_ADMIN_PASSWORD` | | First administrator, used when there are no users yet |
+| `MK_OIDC_...` | | [Single sign-on](../guide/sso.md) |
 | `DB_CONNECTION` | `sqlite` | `sqlite` or `postgres` |
 | `DATABASE_URL` | a file in `/data` | For PostgreSQL: `postgres://user:password@host/modelkeeper` |
 | `SERVER_PORT` | `8080` | |

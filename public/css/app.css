@@ -135,6 +135,7 @@ details.text pre { max-height: 320px; overflow-y: auto; }
 .guest { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
 .guest .card { width: 100%; max-width: 380px; padding: 26px; }
 .guest .brand { justify-content: center; margin-bottom: 18px; font-size: 17px; }
+.guest .or { text-align: center; margin: 12px 0; }
 .guest .btn { width: 100%; justify-content: center; }
 
 @media (max-width: 860px) {

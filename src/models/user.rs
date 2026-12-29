@@ -22,7 +22,7 @@ pub struct User {
     pub name: String,
     pub email: String,
     #[serde(skip)]
-    pub password: PasswordHash,
+    pub password: Option<PasswordHash>,
     pub role: Role,
     #[default]
     pub active: bool,
@@ -30,6 +30,9 @@ pub struct User {
     pub two_factor: Option<Encrypted<TwoFactorCredentials>>,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+    /// The user's id at the single sign-on provider.
+    #[serde(skip)]
+    pub sso_id: Option<String>,
     pub last_login_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
