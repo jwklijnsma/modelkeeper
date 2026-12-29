@@ -1,0 +1,18 @@
+{% extends "layouts.app" %}
+{% block title %}Audit log{% endblock %}
+{% block lead %}<p class="muted">Sign-ins and every change made through the panel. The newest 500; kept for a year.</p>{% endblock %}
+{% block actions %}<form method="GET" action="/audit" class="actions"><input type="search" class="access" name="q" value="{{ q }}" placeholder="Action, user or subject" aria-label="Filter"><button class="btn">Filter</button></form>{% endblock %}
+{% block content %}
+<div class="card flush">
+  {% if logs %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>When (UTC)</th><th>Who</th><th>Action</th><th>Subject</th><th>Details</th><th>From</th></tr></thead>
+    <tbody>
+    {% for l in logs %}
+      <tr><td class="nowrap">{{ l.created_at|date("%Y-%m-%d %H:%M:%S") }}</td><td>{{ l.actor or "-" }}</td><td><span class="badge{{ " bad" if "failed" in l.action }}">{{ l.action }}</span></td><td class="content">{{ l.subject or "-" }}</td><td class="content small">{{ l.details or "" }}</td><td class="mono small">{{ l.ip or "-" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<div class="empty">Nothing found.</div>{% endif %}
+</div>
+{% endblock %}

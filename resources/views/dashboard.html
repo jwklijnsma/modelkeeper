@@ -1,0 +1,41 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}Overview{% endblock %}
+{% block actions %}{% if can_edit %}
+<form method="POST" action="/cleanup" class="inline">{{ csrf_field() }}<button class="btn" title="Removes files that no model uses any more. Also runs by itself every six hours.">Clean up now</button></form>
+{% endif %}{% endblock %}
+{% block content %}
+{% if knocks %}
+<div class="flash warn">{{ knocks }} Ollama {{ "server wants" if knocks == 1 else "servers want" }} access. <a href="/clients">Look at {{ "it" if knocks == 1 else "them" }}</a></div>
+{% endif %}
+<div class="grid">
+  <div class="card"><div class="muted">Models</div><div class="stat">{{ models }}</div></div>
+  <div class="card"><div class="muted">Stored</div><div class="stat">{{ status.bytes|bytes }}</div></div>
+  <div class="card"><div class="muted">Free on the disk</div><div class="stat">{{ status.disk_free|bytes }}</div>
+    <progress class="wide" max="{{ status.disk_total }}" value="{{ disk_used }}">{{ disk_used|bytes }} used</progress></div>
+  <div class="card"><div class="muted">Busy</div><div class="stat">{{ status.uploads + status.downloads + status.jobs }}</div>
+    <div class="muted small">{{ status.uploads }} pushes · {{ status.downloads }} cache downloads · {{ status.jobs }} server jobs</div></div>
+</div>
+<div class="two">
+  <div class="card flush">
+    <div class="card-head"><h2>Latest activity</h2><div class="spacer"></div><a href="/activity">All</a></div>
+    {% if events %}
+    <table><tbody>
+      {% for e in events %}
+      <tr><td>{{ ui.event(e.action) }}</td><td class="content">{{ e.project }}/{{ e.model }}{{ ":" ~ e.tag if e.tag }}<div class="muted small">{{ e.client or e.ip or "panel" }} · {{ e.at|ago }}</div></td></tr>
+      {% endfor %}
+    </tbody></table>
+    {% else %}<div class="empty">Nothing was pulled or pushed yet.</div>{% endif %}
+  </div>
+  <div class="card flush">
+    <div class="card-head"><h2>Ollama servers</h2><div class="spacer"></div><a href="/servers">All</a></div>
+    {% if servers %}
+    <table><tbody>
+      {% for s in servers %}
+      <tr><td><a href="/servers/{{ s.id }}"><b>{{ s.name }}</b></a><div class="muted small mono">{{ s.url }}</div></td><td>{{ ui.health(s) }}</td><td class="right">{{ (s.models or [])|length }} models</td></tr>
+      {% endfor %}
+    </tbody></table>
+    {% else %}<div class="empty">Add your Ollama servers to see what they have and to send models to them.</div>{% endif %}
+  </div>
+</div>
+{% endblock %}

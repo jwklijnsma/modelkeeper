@@ -1,0 +1,9 @@
+{% extends "layouts.app" %}
+{% block title %}Registry{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>{{ message }}</h2>
+  <p class="muted">This page shows what is in the registry. Projects, clients and servers can still be changed; the registry gets the changes once it is back.</p>
+  <a class="btn" href="{{ path }}">Try again</a> <a class="btn" href="/clients">Clients</a>
+</div>
+{% endblock %}

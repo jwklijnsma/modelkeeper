@@ -1,0 +1,61 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}Account and security{% endblock %}
+{% block lead %}<p class="muted">{{ user.name }} · {{ user.email }}</p>{% endblock %}
+{% block content %}
+{% if recovery_codes %}
+<div class="secret">
+  <h2>Recovery codes</h2>
+  <p>Each code signs you in once when you do not have your phone. Store them somewhere safe; they are not shown again.</p>
+  <ul class="codes mono" id="codes">{% for code in recovery_codes %}<li>{{ code }}
+</li>{% endfor %}</ul>
+  <button type="button" class="btn small" data-copy="codes">Copy codes</button>
+</div>
+{% endif %}
+<div class="two">
+  <div class="card">
+    <h2>Two-factor authentication</h2>
+    {% if has_two_factor %}
+      <p><span class="badge ok">On</span> {{ codes_left }} recovery codes left</p>
+      {% if not required %}
+      <form method="POST" action="/account/two-factor" data-confirm="Turn off two-factor authentication?">
+        {{ ui.csrf("DELETE") }}
+        <div class="field">
+          <label for="off_password">Current password</label>
+          <input id="off_password" name="current_password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="btn danger">Turn off</button>
+      </form>
+      {% endif %}
+    {% elif qr %}
+      <ol class="steps">
+        <li>Scan the code with an authenticator app, or enter the key by hand.</li>
+        <li>Enter the 6-digit code the app shows.</li>
+      </ol>
+      <p><img class="qr" src="{{ qr }}" alt="QR code for the authenticator app"></p>
+      <p class="mono">{{ secret }}</p>
+      <form method="POST" action="/account/two-factor/confirm">
+        {{ csrf_field() }}
+        <div class="field">
+          <label for="code">Code</label>
+          <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required>
+        </div>
+        <button class="btn primary">Turn on</button>
+      </form>
+    {% else %}
+      <p class="muted">A second step at sign-in: a code from an authenticator app on your phone.</p>
+      <form method="POST" action="/account/two-factor">{{ csrf_field() }}<button class="btn primary">Set up two-factor authentication</button></form>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h2>Change password</h2>
+    <form method="POST" action="/account/password">
+      {{ ui.csrf("PUT") }}
+      {{ ui.field("current_password", "Current password", type="password", required=true, autocomplete="current-password") }}
+      {{ ui.field("password", "New password", type="password", required=true, autocomplete="new-password", hint="At least 12 characters.") }}
+      {{ ui.field("password_confirmation", "Repeat the new password", type="password", required=true, autocomplete="new-password") }}
+      <button class="btn primary">Change password</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

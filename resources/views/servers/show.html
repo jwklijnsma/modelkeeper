@@ -1,0 +1,39 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}{{ server.name }}{% endblock %}
+{% block lead %}<p class="muted"><span class="mono">{{ server.url }}</span>{{ " · Ollama " ~ server.version if server.version }} · checked {{ server.checked_at|for_humans if server.checked_at else "never" }}</p>{% endblock %}
+{% block actions %}{{ ui.health(server) }}{% if can_edit %}
+<form method="POST" action="/servers/{{ server.id }}/check" class="inline">{{ csrf_field() }}<button class="btn">Check now</button></form>
+<a class="btn" href="/servers/{{ server.id }}/edit">Edit</a>{% endif %}{% endblock %}
+{% block content %}
+<div class="card flush">
+  {% if models %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Model</th><th>Kind</th><th>Size</th><th>Digest</th><th></th></tr></thead>
+    <tbody>
+    {% for m in models %}
+      <tr>
+        <td class="content">{% if m.from_here %}<a href="{{ m.from_here }}"><b>{{ m.info.name }}</b></a>{% else %}<b>{{ m.info.name }}</b>{% endif %}</td>
+        <td class="nowrap">{{ m.info.parameters or "" }} {{ m.info.quantization or "" }}</td>
+        <td class="nowrap">{{ m.info.size|bytes }}</td>
+        <td class="mono small">{{ m.info.digest|short_digest }}</td>
+        <td class="right nowrap">{% if can_edit %}
+          {% if not m.from_here and targets %}
+          <form method="POST" action="/servers/{{ server.id }}/import" class="inline">
+            {{ csrf_field() }}<input type="hidden" name="source" value="{{ m.info.name }}">
+            <select class="access" name="project" aria-label="Project for {{ m.info.name }}">{% for t in targets %}<option>{{ t }}</option>{% endfor %}</select>
+            <button class="btn small">Store in registry</button>
+          </form>
+          {% endif %}
+          <form method="POST" action="/servers/{{ server.id }}/models" class="inline" data-confirm="Remove {{ m.info.name }} from {{ server.name }}?">
+            {{ ui.csrf("DELETE") }}<input type="hidden" name="model" value="{{ m.info.name }}"><button class="link danger">Remove</button>
+          </form>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<div class="empty">{{ server.last_error or "This server has no models." }}</div>{% endif %}
+</div>
+{% if can_edit and models and not targets %}<p class="muted">To store these models in the registry, first <a href="/projects/create">add a project</a> for your own models.</p>{% endif %}
+{% endblock %}

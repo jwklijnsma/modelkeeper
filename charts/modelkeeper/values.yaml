@@ -1,0 +1,86 @@
+# modelkeeper: the registry and its web GUI.
+# Walk-through: https://jwklijnsma.github.io/modelkeeper/install/kubernetes/
+
+imagePullSecrets: []
+
+# URL of the web GUI. The GUI only answers to this host name.
+panelUrl: "https://modelkeeper.example.net"
+
+# First administrator, created on the first start only. Leave the password empty to have one
+# generated (the notes after the installation show how to read it).
+admin:
+  email: "admin@example.com"
+  password: ""
+
+security:
+  require2fa: true          # every user must set up two-factor authentication
+
+# Bring your own Secret with the keys app-key, registry-token, admin-password and (for
+# PostgreSQL) database-url instead of the generated one.
+existingSecret: ""
+
+registry:
+  image:
+    repository: ghcr.io/jwklijnsma/modelkeeper-registry
+    tag: ""                 # defaults to the chart's appVersion
+    pullPolicy: IfNotPresent
+  # Address your Ollama servers use. On a private network this has to be http://, see
+  # https://jwklijnsma.github.io/modelkeeper/reference/https/
+  publicUrl: "http://models.example.net:5000"
+  gc:
+    graceHours: 24          # keep unused files this long; covers pushes that are still running
+    intervalHours: 6
+  persistence:              # holds the models: make it large
+    size: 500Gi
+    storageClass: ""
+    existingClaim: ""
+  service:
+    type: LoadBalancer      # Ollama servers outside the cluster connect here
+    port: 5000
+    loadBalancerIP: ""
+    annotations: {}
+  ingress:                  # only for a registry with a public address, over HTTPS
+    enabled: false
+    className: ""
+    annotations: {}
+    host: models.example.net
+    tls: { enabled: true, secretName: "" }
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 1Gi }
+
+panel:
+  image:
+    repository: ghcr.io/jwklijnsma/modelkeeper
+    tag: ""
+    pullPolicy: IfNotPresent
+  database:
+    type: sqlite            # sqlite (on the volume below) or postgres
+    url: ""                 # postgres://user:password@host/modelkeeper
+  persistence:              # the SQLite database; unused with postgres
+    size: 1Gi
+    storageClass: ""
+    existingClaim: ""
+  service:
+    type: ClusterIP
+    port: 80
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    host: modelkeeper.example.net
+    tls: { enabled: true, secretName: "" }
+  resources:
+    requests: { cpu: 25m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+metrics:
+  serviceMonitor: { enabled: false, labels: {}, interval: 60s }
+
+networkPolicy:
+  enabled: true             # only the GUI (and monitoring) reach the admin API of the registry
+  monitoringNamespace: monitoring
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

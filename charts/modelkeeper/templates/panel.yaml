@@ -1,0 +1,105 @@
+{{- $name := include "mk.name" . }}
+{{- $p := .Values.panel }}
+{{- $sqlite := eq $p.database.type "sqlite" }}
+{{- if and (not $sqlite) (not $p.database.url) (not .Values.existingSecret) }}
+{{- fail "panel.database.url is needed for postgres" }}
+{{- end }}
+{{- $image := printf "%s:%s" $p.image.repository (default .Chart.AppVersion $p.image.tag) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "mk.labels" . | nindent 4 }}
+    app.kubernetes.io/component: panel
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: {{- include "mk.selector" . | nindent 6 }}
+      app.kubernetes.io/component: panel
+  template:
+    metadata:
+      labels: {{- include "mk.selector" . | nindent 8 }}
+        app.kubernetes.io/component: panel
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {{- include "mk.podSecurity" . | nindent 8 }}
+      {{- include "mk.placement" . | nindent 6 }}
+      containers:
+        - name: panel
+          image: {{ $image | quote }}
+          imagePullPolicy: {{ $p.image.pullPolicy }}
+          args: [serve]
+          env: {{- include "mk.panelEnv" . | nindent 12 }}
+          ports:
+            - { name: http, containerPort: 8080 }
+          startupProbe:
+            httpGet: { path: /up, port: http }
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            httpGet: { path: /up, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /up, port: http }
+            periodSeconds: 20
+          securityContext: {{- include "mk.containerSecurity" . | nindent 12 }}
+          resources: {{- toYaml $p.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+        # Sends changes the registry missed, checks the servers, prunes old entries.
+        - name: scheduler
+          image: {{ $image | quote }}
+          imagePullPolicy: {{ $p.image.pullPolicy }}
+          args: [schedule]
+          env: {{- include "mk.panelEnv" . | nindent 12 }}
+          securityContext: {{- include "mk.containerSecurity" . | nindent 12 }}
+          resources: {{- toYaml $p.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: data
+          {{- if $sqlite }}
+          persistentVolumeClaim:
+            claimName: {{ default $name $p.persistence.existingClaim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "mk.labels" . | nindent 4 }}
+spec:
+  type: {{ $p.service.type }}
+  selector: {{- include "mk.selector" . | nindent 4 }}
+    app.kubernetes.io/component: panel
+  ports:
+    - { name: http, port: {{ $p.service.port }}, targetPort: http }
+{{- if and $sqlite (not $p.persistence.existingClaim) }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}
+  labels: {{- include "mk.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with $p.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $p.persistence.size }}
+{{- end }}
+{{- if $p.ingress.enabled }}
+---
+{{ include "mk.ingress" (dict "root" . "name" $name "ingress" $p.ingress) }}
+{{- end }}

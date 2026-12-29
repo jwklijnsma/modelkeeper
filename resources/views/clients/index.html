@@ -1,0 +1,51 @@
+{% extends "layouts.app" %}
+{% block title %}Clients{% endblock %}
+{% block lead %}<p class="muted">Ollama servers and tools that may use private projects.</p>{% endblock %}
+{% block actions %}{% if can_edit %}<a class="btn" href="/clients/create?kind=token">Add a token</a> <a class="btn primary" href="/clients/create">Add an Ollama server</a>{% endif %}{% endblock %}
+{% block content %}
+{% if session("token") %}
+<div class="secret">
+  <h2>Token of {{ session("token_for") }}</h2>
+  <p>Copy it now. It is shown once and only a hash is kept.</p>
+  <pre><code id="token">{{ session("token") }}</code></pre>
+  <button type="button" class="btn small" data-copy="token">Copy token</button>
+  <pre><code>oras login {{ host }} --username "{{ session("token_for") }}" --password-stdin</code></pre>
+</div>
+{% endif %}
+{% if knocks %}
+<div class="card flush">
+  <div class="card-head"><h2>Waiting for approval</h2></div>
+  <table>
+    <thead><tr><th>Key</th><th>Address</th><th>When</th><th></th></tr></thead>
+    <tbody>
+    {% for k in knocks %}
+      <tr><td class="mono small content">{{ k.fingerprint }}</td><td class="mono">{{ k.ip or "-" }}</td><td class="nowrap">{{ k.at|ago }}</td>
+      <td class="right">{% if can_edit %}<a class="btn small primary" href="/clients/create?key={{ k.public_key|urlencode }}">Approve</a>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+<div class="card flush">
+  {% if clients %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Kind</th><th>Projects</th><th></th></tr></thead>
+    <tbody>
+    {% for c in clients %}
+      <tr>
+        <td><b>{{ c.name }}</b>{% if not c.active %} <span class="badge bad">Disabled</span>{% endif %}<div class="muted small mono">{{ c.fingerprint or "" }}</div></td>
+        <td>{{ "Ollama server" if c.kind == "ollama" else "Token" }}</td>
+        <td>{% for g in c.grants %}<span class="badge{{ " info" if g.access == "push" }}">{{ g.project }}: {{ g.access }}</span> {% else %}<span class="muted">Public projects only</span>{% endfor %}</td>
+        <td class="right">{% if can_edit %}<a href="/clients/{{ c.id }}/edit">Edit</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty">
+    <p>No clients yet. Public projects work without one.</p>
+    <p>The easy way: let an Ollama server pull or push something private. It is refused, and then it appears here for approval.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

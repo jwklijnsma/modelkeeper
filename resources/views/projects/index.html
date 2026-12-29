@@ -1,0 +1,26 @@
+{% extends "layouts.app" %}
+{% block title %}Projects{% endblock %}
+{% block lead %}<p class="muted">A project is the first part of a model's name and decides who may use it.</p>{% endblock %}
+{% block actions %}{% if can_edit %}<a class="btn primary" href="/projects/create">Add a project</a>{% endif %}{% endblock %}
+{% block content %}
+<div class="card flush">
+  {% if projects %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Project</th><th>Kind</th><th>Who may pull</th><th>Models</th><th>Size</th><th></th></tr></thead>
+    <tbody>
+    {% for p in projects %}
+      {% set u = usage[p.name] if p.name in usage else none %}
+      <tr>
+        <td><a href="/models?project={{ p.name }}"><b>{{ p.name }}</b></a><div class="muted small">{{ p.description or "" }}</div></td>
+        <td>{% if p.kind == "cache" %}<span class="badge info">Cache</span><div class="muted small">{{ p.upstream_url }}/{{ p.upstream_namespace }}</div>{% else %}<span class="badge">Own models</span>{% endif %}{% if p.immutable_tags %} <span class="badge">Fixed tags</span>{% endif %}</td>
+        <td>{% if p.public %}<span class="badge warn">Everyone on the network</span>{% else %}Its clients{% endif %}</td>
+        <td>{{ u.models if u else 0 }}</td>
+        <td class="nowrap">{{ (u.bytes if u else 0)|bytes }}{% if p.quota_gb %}<div class="muted small">of {{ p.quota_gb }} GB</div>{% endif %}</td>
+        <td class="right">{% if can_edit %}<a href="/projects/{{ p.name }}/edit">Edit</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<div class="empty">No projects yet. Add one to store your own models, or a cache of ollama.com.</div>{% endif %}
+</div>
+{% endblock %}

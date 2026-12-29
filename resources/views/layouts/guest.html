@@ -1,0 +1,11 @@
+{% extends "layouts.base" %}
+{% block body %}
+<main class="guest">
+  <div class="card">
+    <div class="brand"><img src="/favicon.svg" alt=""> Modelkeeper</div>
+    {% include "layouts.messages" %}
+    {% if session("status") %}<div class="flash warn" role="alert">{{ session("status") }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </div>
+</main>
+{% endblock %}

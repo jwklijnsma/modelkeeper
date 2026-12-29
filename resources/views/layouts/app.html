@@ -1,0 +1,40 @@
+{% extends "layouts.base" %}
+{% macro item(url, label) %}<a class="side-item{{ " on" if path == url or path is startingwith(url ~ "/") }}" href="{{ url }}">{{ label }}</a>{% endmacro %}
+{% block body %}
+<header class="topbar">
+  <a class="brand" href="/"><img src="/favicon.svg" alt=""><span>Modelkeeper</span><span class="mono muted version">{{ version }}</span></a>
+  <div class="spacer"></div>
+  <a href="/account" title="Your account">{{ me.email }}</a>
+  <span class="badge">{{ me.role }}</span>
+  <form method="POST" action="/logout" class="inline">{{ csrf_field() }}<button class="btn small">Sign out</button></form>
+</header>
+<div class="shell">
+  <nav class="sidebar" aria-label="Main">
+    <a class="side-item{{ " on" if path == "/" }}" href="/">Overview</a>
+    {{ item("/models", "Models") }}
+    {{ item("/activity", "Activity") }}
+    <span class="side-head">Ollama servers</span>
+    {{ item("/servers", "Servers") }}
+    {{ item("/transfers", "Transfers") }}
+    <span class="side-head">Access</span>
+    {{ item("/projects", "Projects") }}
+    {{ item("/clients", "Clients") }}
+    {% if is_admin %}
+      <span class="side-head">Administration</span>
+      {{ item("/users", "Users") }}
+      {{ item("/audit", "Audit log") }}
+    {% endif %}
+    <span class="side-head">You</span>
+    {{ item("/account", "Account and security") }}
+  </nav>
+  <main class="main">
+    <div class="page-head">
+      <div><h1>{{ self.title() }}</h1>{% block lead %}{% endblock %}</div>
+      <div class="spacer"></div>
+      {% block actions %}{% endblock %}
+    </div>
+    {% include "layouts.messages" %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

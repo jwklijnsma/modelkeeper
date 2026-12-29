@@ -1,0 +1,276 @@
+name: docker
+
+# Builds the two images (modelkeeper-registry, and modelkeeper: the web GUI), runs the end-to-end
+# test on them with two real Ollama servers (tests/e2e/run.sh) and pushes both to ghcr.io/<owner>
+# on main and on releases. A release also publishes the Helm chart to oci://ghcr.io/<owner>/charts.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+  # Called by the release workflow: a tag pushed with GITHUB_TOKEN does not start
+  # other workflows, so the release builds its images through this instead.
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref or commit to build
+        type: string
+        required: true
+      version:
+        description: Release version X.Y.Z, tagged as X.Y.Z and X.Y
+        type: string
+        required: false
+      dry_run:
+        description: Build and test, push nothing
+        type: boolean
+        default: false
+
+concurrency:
+  group: docker-${{ inputs.ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+  PLATFORMS: linux/amd64,linux/arm64
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ${{ vars.MODELKEEPER_RUNNER == 'self-hosted' && !github.event.pull_request.head.repo.fork && fromJSON('["self-hosted","projects"]') || 'ubuntu-latest' }}
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+      id-token: write       # keyless signing and build provenance (only used on pushes)
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+
+      - id: rev
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "short=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - id: registry
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.REGISTRY }}/modelkeeper-registry
+          flavor: latest=false
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},value=v${{ inputs.version }},enable=${{ inputs.version != '' }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ inputs.version }},enable=${{ inputs.version != '' }}
+            type=raw,value=sha-${{ steps.rev.outputs.short }}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.rev.outputs.sha }}
+
+      - id: panel
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.REGISTRY }}/modelkeeper
+          flavor: latest=false
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},value=v${{ inputs.version }},enable=${{ inputs.version != '' }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ inputs.version }},enable=${{ inputs.version != '' }}
+            type=raw,value=sha-${{ steps.rev.outputs.short }}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.rev.outputs.sha }}
+
+      # 1. amd64 only, loaded, so the end-to-end test runs the real images.
+      - name: Build test image (registry)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: registry
+          platforms: linux/amd64
+          load: true
+          tags: ghcr.io/jwklijnsma/modelkeeper-registry:e2e
+          build-args: |
+            APP_VERSION=${{ inputs.version || steps.registry.outputs.version }}
+          cache-from: type=gha,scope=registry
+          cache-to: type=gha,mode=max,scope=registry
+
+      - name: Build test image (panel)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: panel
+          platforms: linux/amd64
+          load: true
+          tags: ghcr.io/jwklijnsma/modelkeeper:e2e
+          build-args: |
+            APP_VERSION=${{ inputs.version || steps.panel.outputs.version }}
+          cache-from: type=gha,scope=panel
+          cache-to: type=gha,mode=max,scope=panel
+
+      - name: End-to-end test
+        run: tests/e2e/run.sh
+
+      - name: Container logs
+        if: always()
+        run: tests/e2e/run.sh logs || true
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request' && !inputs.dry_run
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 2. Multi-arch (amd64 from the cache above); pushed except on PRs and dry runs.
+      - name: Build and push (registry)
+        id: build-registry
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: registry
+          platforms: ${{ env.PLATFORMS }}
+          push: ${{ github.event_name != 'pull_request' && !inputs.dry_run }}
+          tags: ${{ steps.registry.outputs.tags }}
+          labels: ${{ steps.registry.outputs.labels }}
+          build-args: |
+            APP_VERSION=${{ inputs.version || steps.registry.outputs.version }}
+          cache-from: type=gha,scope=registry
+          cache-to: type=gha,mode=max,scope=registry
+          provenance: mode=max
+          sbom: true
+
+      - name: Build and push (panel)
+        id: build-panel
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: panel
+          platforms: ${{ env.PLATFORMS }}
+          push: ${{ github.event_name != 'pull_request' && !inputs.dry_run }}
+          tags: ${{ steps.panel.outputs.tags }}
+          labels: ${{ steps.panel.outputs.labels }}
+          build-args: |
+            APP_VERSION=${{ inputs.version || steps.panel.outputs.version }}
+          cache-from: type=gha,scope=panel
+          cache-to: type=gha,mode=max,scope=panel
+          provenance: mode=max
+          sbom: true
+
+      - name: Install cosign
+        if: github.event_name != 'pull_request' && !inputs.dry_run
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      # ---- modelkeeper-registry: scan, SBOM, signature, provenance (by image digest, not by tag) ----
+      - name: Scan modelkeeper-registry for vulnerabilities
+        if: github.event_name != 'pull_request' && !inputs.dry_run
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          image-ref: ${{ env.REGISTRY }}/modelkeeper-registry@${{ steps.build-registry.outputs.digest }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          # Report first, tune the noise, then set this to "1" to make a fixable HIGH/CRITICAL finding fail the build
+          exit-code: "0"
+
+      - name: SBOM for modelkeeper-registry
+        if: github.event_name != 'pull_request' && !inputs.dry_run
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.REGISTRY }}/modelkeeper-registry@${{ steps.build-registry.outputs.digest }}
+          format: spdx-json
+          artifact-name: modelkeeper-registry-sbom.spdx.json
+
+      - name: Sign modelkeeper-registry (keyless, GitHub OIDC)
+        if: github.event_name != 'pull_request' && !inputs.dry_run
+        env:
+          IMAGE_REF: ${{ env.REGISTRY }}/modelkeeper-registry@${{ steps.build-registry.outputs.digest }}
+        run: cosign sign --yes "$IMAGE_REF"
+
+      - name: Attest build provenance of modelkeeper-registry
+        if: github.event_name != 'pull_request' && !inputs.dry_run
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/modelkeeper-registry
+          subject-digest: ${{ steps.build-registry.outputs.digest }}
+          push-to-registry: true
+
+      # ---- modelkeeper: scan, SBOM, signature, provenance (by image digest, not by tag) ----
+      - name: Scan modelkeeper for vulnerabilities
+        if: github.event_name != 'pull_request' && !inputs.dry_run
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          image-ref: ${{ env.REGISTRY }}/modelkeeper@${{ steps.build-panel.outputs.digest }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          # Report first, tune the noise, then set this to "1" to make a fixable HIGH/CRITICAL finding fail the build
+          exit-code: "0"
+
+      - name: SBOM for modelkeeper
+        if: github.event_name != 'pull_request' && !inputs.dry_run
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.REGISTRY }}/modelkeeper@${{ steps.build-panel.outputs.digest }}
+          format: spdx-json
+          artifact-name: modelkeeper-sbom.spdx.json
+
+      - name: Sign modelkeeper (keyless, GitHub OIDC)
+        if: github.event_name != 'pull_request' && !inputs.dry_run
+        env:
+          IMAGE_REF: ${{ env.REGISTRY }}/modelkeeper@${{ steps.build-panel.outputs.digest }}
+        run: cosign sign --yes "$IMAGE_REF"
+
+      - name: Attest build provenance of modelkeeper
+        if: github.event_name != 'pull_request' && !inputs.dry_run
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/modelkeeper
+          subject-digest: ${{ steps.build-panel.outputs.digest }}
+          push-to-registry: true
+
+      # 3. A release also publishes the chart, with the release as chart and app version.
+      - name: Helm chart
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+          PUSH: ${{ !inputs.dry_run }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          command -v helm >/dev/null || curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+          mkdir -p dist
+          helm package charts/modelkeeper --version "$VERSION" --app-version "$VERSION" --destination dist
+          if [ "$PUSH" = true ]; then
+            echo "$GH_TOKEN" | helm registry login ghcr.io --username "$GH_ACTOR" --password-stdin
+            helm push "dist/modelkeeper-$VERSION.tgz" "oci://${REGISTRY,,}/charts"
+          fi
+
+      - name: Summary
+        if: github.event_name != 'pull_request'
+        run: |
+          {
+            if [ "${{ inputs.dry_run }}" = true ]; then echo "### Dry run: built, not pushed"; else echo "### Published"; fi
+            echo '```'
+            echo "${{ steps.registry.outputs.tags }}"
+            echo "${{ steps.panel.outputs.tags }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,26 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}Servers{% endblock %}
+{% block lead %}<p class="muted">The Ollama servers you send models to. Checked every five minutes.</p>{% endblock %}
+{% block actions %}{% if can_edit %}<a class="btn primary" href="/servers/create">Add a server</a>{% endif %}{% endblock %}
+{% block content %}
+<div class="card flush">
+  {% if servers %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Server</th><th>Status</th><th>Ollama</th><th>Models</th><th>Size</th><th>Checked</th></tr></thead>
+    <tbody>
+    {% for s in servers %}
+      <tr>
+        <td><a href="/servers/{{ s.id }}"><b>{{ s.name }}</b></a><div class="muted small mono">{{ s.url }}</div></td>
+        <td>{{ ui.health(s) }}{% if s.last_error %}<div class="muted small">{{ s.last_error }}</div>{% endif %}</td>
+        <td>{{ s.version or "-" }}</td>
+        <td>{{ (s.models or [])|length }}</td>
+        <td class="nowrap">{{ ((s.models or [])|map(attribute="size")|sum)|bytes }}</td>
+        <td class="nowrap">{{ s.checked_at|for_humans if s.checked_at else "never" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<div class="empty">No servers yet. Add the address of an Ollama server that modelkeeper can reach.</div>{% endif %}
+</div>
+{% endblock %}

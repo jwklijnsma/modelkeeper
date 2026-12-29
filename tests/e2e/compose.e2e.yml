@@ -1,0 +1,8 @@
+# Two real Ollama servers next to the setup in deploy/docker-compose.yml.
+services:
+  panel:
+    environment: { APP_URL: "http://localhost:8080" }
+  ollama-1: &ollama
+    image: ollama/ollama:latest
+    environment: { OLLAMA_HOST: "0.0.0.0:11434" }
+  ollama-2: *ollama

@@ -1,0 +1,37 @@
+{# Hidden fields every form needs; method for PUT and DELETE. #}
+{% macro csrf(method="") %}{{ csrf_field() }}{% if method %}<input type="hidden" name="_method" value="{{ method }}">{% endif %}{% endmacro %}
+
+{% macro field(name, label, value="", type="text", hint="", placeholder="", required=false, autocomplete="off") %}
+<div class="field">
+  <label for="{{ name }}">{{ label }}</label>
+  <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ old(name, value) if type != "password" }}" placeholder="{{ placeholder }}" autocomplete="{{ autocomplete }}"{{ " required" if required }}>
+  {% if hint %}<div class="hint">{{ hint }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro check(name, title, text, on=false) %}
+<label class="check">
+  <input type="checkbox" name="{{ name }}" value="true"{{ " checked" if on }}>
+  <span><b>{{ title }}</b> {{ text }}</span>
+</label>
+{% endmacro %}
+
+{# One row of a rights table: nothing, pull or push. #}
+{% macro access(id, name, chosen, push=true) %}
+<select class="access" name="access[{{ id }}]" aria-label="Access of {{ name }}">
+  <option value="">No access</option>
+  <option value="pull"{{ " selected" if chosen == "pull" }}>Pull</option>
+  {% if push %}<option value="push"{{ " selected" if chosen == "push" }}>Pull and push</option>{% endif %}
+</select>
+{% endmacro %}
+
+{% macro health(server) %}
+{% if server.checked_at is none %}<span class="badge">Not checked</span>
+{% elif server.last_error %}<span class="badge bad"><span class="dot"></span>Offline</span>
+{% else %}<span class="badge ok"><span class="dot"></span>Online</span>{% endif %}
+{% endmacro %}
+
+{% macro event(action) %}
+{% set kind = {"push": "ok", "pull": "info", "delete": "bad"} %}
+<span class="badge {{ kind[action]|default("") }}">{{ action }}</span>
+{% endmacro %}

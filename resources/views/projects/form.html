@@ -1,0 +1,59 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}{{ "Edit " ~ project.name if project else "Add a project" }}{% endblock %}
+{% block content %}
+<form method="POST" action="{{ "/projects/" ~ project.name if project else "/projects" }}">
+  {{ ui.csrf("PUT" if project) }}
+  <div class="card">
+    {% if not project %}
+    <div class="row">
+      {{ ui.field("name", "Name", required=true, placeholder="team", hint="The first part of the model's name: team/assistant:v1.") }}
+      <div class="field">
+        <label for="kind">Kind</label>
+        <select id="kind" name="kind" data-kind>
+          <option value="hosted">Your own models</option>
+          <option value="cache"{{ " selected" if old("kind") == "cache" }}>Cache of another registry</option>
+        </select>
+      </div>
+    </div>
+    {% endif %}
+    {{ ui.field("description", "Description", project.description if project else "") }}
+    {% if not project or project.kind == "cache" %}
+    <div data-for-kind="cache">
+      <div class="row">
+        {{ ui.field("upstream_url", "Copy from", project.upstream_url if project else "https://registry.ollama.ai") }}
+        {{ ui.field("upstream_namespace", "Namespace there", project.upstream_namespace if project else "library", hint="library is ollama.com's own collection.") }}
+      </div>
+      <div class="row">
+        {{ ui.field("refresh_minutes", "Look for new versions after (minutes)", project.refresh_minutes if project else 60, type="number") }}
+        {{ ui.field("expire_days", "Forget models not pulled for (days)", project.expire_days if project else "", type="number", hint="Empty: keep everything.") }}
+      </div>
+    </div>
+    {% endif %}
+    {{ ui.field("quota_gb", "Maximum size (GB)", project.quota_gb if project else "", type="number", hint="Empty: no limit. Does not apply to a cache.") }}
+    {{ ui.check("public", "Public", "Everyone who can reach the registry may pull, without a key.", project and project.public) }}
+    {{ ui.check("immutable_tags", "Fixed tags", "A tag cannot be pointed at another model once it is pushed.", project and project.immutable_tags) }}
+  </div>
+  <div class="card flush">
+    <div class="card-head"><h2>Clients</h2></div>
+    {% if clients %}
+    <table><tbody>
+      {% for c in clients %}<tr><td><b>{{ c.name }}</b></td><td class="right">{{ ui.access(c.id, c.name, access[c.id|string]|default(""), push=(not project or project.kind != "cache")) }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<div class="empty">No clients yet. You can give them access later, under Clients.</div>{% endif %}
+  </div>
+  <div class="actions"><button class="btn primary">{{ "Save" if project else "Add project" }}</button><a class="btn" href="/projects">Cancel</a></div>
+</form>
+{% if project %}
+<div class="sep"></div>
+<div class="card">
+  <h2>Delete this project</h2>
+  <p class="muted">Deletes all its models from the registry at once. This cannot be undone.</p>
+  <form method="POST" action="/projects/{{ project.name }}">
+    {{ ui.csrf("DELETE") }}
+    {{ ui.field("confirm", "Type " ~ project.name ~ " to confirm", required=true) }}
+    <button class="btn danger">Delete project and models</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

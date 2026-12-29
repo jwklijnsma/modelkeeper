@@ -1,0 +1,86 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}{{ short }}{% endblock %}
+{% block lead %}<p class="muted">{{ tag.size|bytes }}{{ " · " ~ tag.parameters if tag.parameters }}{{ " · " ~ tag.quantization if tag.quantization }}{{ " · " ~ tag.family if tag.family }}</p>{% endblock %}
+{% block actions %}<a class="btn" href="/models/{{ project }}/{{ model }}">All tags</a>{% endblock %}
+{% block content %}
+{% set url = "/models/" ~ project ~ "/" ~ model ~ "/" ~ name %}
+<div class="two">
+  <div class="card">
+    <h2>Pull it yourself</h2>
+    <pre><code id="pull">{{ pull }}</code></pre>
+    <button type="button" class="btn small" data-copy="pull">Copy</button>
+    <pre><code id="run">{{ run }}</code></pre>
+    <button type="button" class="btn small" data-copy="run">Copy</button>
+  </div>
+  <div class="card">
+    <h2>Details</h2>
+    <dl class="kv">
+      <dt>Digest</dt><dd class="mono small">{{ tag.digest }}</dd>
+      <dt>Changed</dt><dd>{{ tag.pushed_at|ago }}{{ " by " ~ tag.pushed_by if tag.pushed_by }}</dd>
+      <dt>Pulls</dt><dd>{{ tag.pulls }}, last {{ tag.pulled_at|ago }}</dd>
+      <dt>Stored here</dt><dd>{{ tag.stored|bytes }} of {{ tag.size|bytes }}</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="card">
+  <h2>On your servers</h2>
+  {% if servers %}
+  <form method="POST" action="{{ url }}/deploy">
+    {{ csrf_field() }}
+    <div class="pick">
+    {% for s in servers %}
+      <label class="check">
+        <input type="checkbox" name="servers[]" value="{{ s.id }}"{{ " disabled" if not can_edit }}>
+        <span>{{ s.name }}
+          {% if s.has == "same" %}<span class="badge ok">Has this version</span>{% elif s.has == "other" %}<span class="badge warn">Has another version</span>{% else %}<span class="badge">Does not have it</span>{% endif %}
+          {% if s.error %}<span class="badge bad">Offline</span>{% endif %}</span>
+      </label>
+    {% endfor %}
+    </div>
+    {% if can_edit %}<button class="btn primary">Send to these servers</button>{% endif %}
+  </form>
+  {% else %}<p class="muted">Add your Ollama servers under <a href="/servers">Servers</a> to send this model to them from here.</p>{% endif %}
+</div>
+
+<div class="card flush">
+  <div class="card-head"><h2>Files</h2></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Kind</th><th>Size</th><th>Digest</th><th></th></tr></thead>
+    <tbody>
+    {% for l in tag.layers %}
+      <tr>
+        <td>{{ l.kind }}</td><td class="nowrap">{{ l.size|bytes }}</td><td class="mono small">{{ l.digest|short_digest }}</td>
+        <td>{% if not l.stored %}<span class="badge">Not cached yet</span>{% elif l.text %}<details class="text"><summary>Show</summary><pre><code>{{ l.text }}</code></pre></details>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+{% if can_edit %}
+<div class="two">
+  <div class="card">
+    <h2>Give it another name</h2>
+    <p class="muted">For instance from a test project to production, or to keep a cached model. No data is copied.</p>
+    {% if targets %}
+    <form method="POST" action="{{ url }}/copy">
+      {{ csrf_field() }}
+      <div class="row">
+        <div class="field"><label for="project">Project</label><select id="project" name="project">{% for t in targets %}<option{{ " selected" if t == old("project", project) }}>{{ t }}</option>{% endfor %}</select></div>
+        {{ ui.field("model", "Model", model, required=true) }}
+        {{ ui.field("tag", "Tag", name, required=true) }}
+      </div>
+      <button class="btn">Add this name</button>
+    </form>
+    {% else %}<p>First <a href="/projects/create">add a project</a> for your own models.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Delete this tag</h2>
+    <p class="muted">Files that no other tag uses are cleaned up after a day. Servers that have the model keep it.</p>
+    <form method="POST" action="{{ url }}" data-confirm="Delete {{ short }}?">{{ ui.csrf("DELETE") }}<button class="btn danger">Delete tag</button></form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

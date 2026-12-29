@@ -1,0 +1,11 @@
+*
+!Cargo.toml
+!Cargo.lock
+!build.rs
+!src
+!database
+!registry/Cargo.toml
+!registry/src
+!public
+!resources
+!docker/entrypoint.sh
