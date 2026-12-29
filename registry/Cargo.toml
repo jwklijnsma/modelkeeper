@@ -12,7 +12,7 @@ publish = false
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
 base64 = "0.23"
 bytes = "1"
-ed25519-dalek = "2"
+ed25519-dalek = "3"
 futures-util = "0.3"
 getrandom = { version = "0.4", features = ["std"] }
 hex = "0.4"
