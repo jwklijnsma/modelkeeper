@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
-use laravel::model::{BelongsTo, create, model};
+use laravel::model::{BelongsTo, create, model, update};
 use modelkeeper_registry::access::Right;
 
 use crate::models::{Client, Project};
@@ -47,6 +47,21 @@ impl Grant {
             }
         }
         Ok(())
+    }
+
+    /// Gives a client this access, unless it has it already. True when something changed.
+    pub async fn add(client: &Client, project: &Project, access: &str) -> laravel::Result<bool> {
+        let access = if project.is_cache() { "pull" } else { access };
+        let old =
+            Grant::query().filter(Grant::client_id.eq(client.id) & Grant::project_id.eq(project.id)).first().await?;
+        match old {
+            Some(old) if old.access == access || old.access == "push" => return Ok(false),
+            Some(mut old) => update!(old { access }).await?,
+            None => {
+                create!(Grant { client_id: client.id, project_id: project.id, access }).await?;
+            }
+        }
+        Ok(true)
     }
 
     /// For the form: row id to `pull` or `push`.

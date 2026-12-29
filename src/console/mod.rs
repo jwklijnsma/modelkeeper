@@ -1,5 +1,6 @@
 mod install;
 mod prune;
+mod server;
 mod sync;
 mod user;
 

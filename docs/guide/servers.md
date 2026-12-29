@@ -31,3 +31,16 @@ pushes it under the same name in that project. It needs *Pull and push* there.
 ## Remove a model from a server
 
 **Remove** on the page of a server deletes the model there. The registry keeps its copy.
+
+## From a script
+
+For Ansible and the like, one command adds a server, its key and its access. It can run again and
+again: it only adds what is missing, and prints `Nothing to do.` when all is there.
+
+```bash
+docker compose -f deploy/docker-compose.yml exec panel modelkeeper-entrypoint \
+  modelkeeper:server gpu-1 http://192.168.1.21:11434 \
+  --key "$(ssh gpu-1 cat /usr/share/ollama/.ollama/id_ed25519.pub)" --push team
+```
+
+`--push` makes the project if it does not exist. Access is never taken away; do that in the GUI.

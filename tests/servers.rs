@@ -1,4 +1,4 @@
-use app::models::{Project, ProjectKind, Server, Transfer, User};
+use app::models::{Client, Grant, Project, ProjectKind, Server, Transfer, User};
 use app::services::transfers;
 use laravel::http::client;
 use laravel::model::create;
@@ -92,5 +92,36 @@ async fn transfers_follow_the_registry(app: Application) -> laravel::Result<()> 
     assert_eq!((known.state.as_str(), known.completed, known.total), ("running", 40, 100));
     // The registry restarted and does not know this one any more.
     assert_eq!(Transfer::find_or_fail(lost.id).await?.state, "failed");
+    Ok(())
+}
+
+const KEY: &str = "AAAAC3NzaC1lZDI1NTE5AAAAINdamAGCsQq31Uv+08lkBzoO4XLz2qYjJa8CGmj3B1Ea";
+
+#[laravel::test]
+async fn the_command_sets_up_a_server_once(app: Application) -> laravel::Result<()> {
+    let _http = client::fake()
+        .with("*/api/tags", tags())
+        .with("*/api/version", json!({"version": "0.31.2"}))
+        .with("*/admin/v1/access", json!({}));
+    let command = format!("modelkeeper:server gpu-1 http://ollama.test:11434 --key {KEY} --push models");
+    app.command(&command).await.assert_successful().assert_output_contains("added the project models");
+
+    let server = Server::first_where(Server::name.eq("gpu-1")).await?.unwrap();
+    assert!(server.has("qwen3:8b"));
+    let client = Client::first_where(Client::name.eq("gpu-1")).await?.unwrap();
+    assert_eq!(client.public_key.as_deref(), Some(KEY));
+    let grant = Grant::first_where(Grant::client_id.eq(client.id)).await?.unwrap();
+    assert_eq!(grant.access, "push");
+
+    // Again: nothing changes, and less access does not take the push away.
+    app.command(&command).await.assert_successful().assert_output_contains("Nothing to do");
+    app.command(&command.replace("--push", "--pull")).await.assert_successful().assert_output_contains("Nothing to do");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_command_refuses_a_bad_key(app: Application) -> laravel::Result<()> {
+    app.command("modelkeeper:server gpu-1 http://ollama.test:11434 --key nonsense").await.assert_failed();
+    assert!(Server::all().await?.is_empty());
     Ok(())
 }
