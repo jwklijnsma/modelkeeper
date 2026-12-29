@@ -1,0 +1,59 @@
+# The registry, the web GUI and its scheduler. Works with Docker Compose and podman-compose.
+# Run from the repository root:
+#
+#   cp deploy/.env.example deploy/.env      # set the address and the secrets
+#   docker compose -f deploy/docker-compose.yml up -d
+#
+# GUI: http://<this machine>:8080      Registry: http://<this machine>:5000
+name: modelkeeper
+
+services:
+  registry:
+    image: ghcr.io/jwklijnsma/modelkeeper-registry:${MK_VERSION:-latest}
+    build: { context: .., target: registry }
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      MK_REGISTRY_TOKEN: ${MK_REGISTRY_TOKEN:?set MK_REGISTRY_TOKEN in deploy/.env}
+      MK_PUBLIC_URL: ${MK_PUBLIC_URL:?set MK_PUBLIC_URL in deploy/.env}
+    volumes: ["${MK_MODELS_DIR:-models}:/data"]
+    ports: ["${MK_REGISTRY_PORT:-5000}:5000"]   # 5001, the admin API, stays inside
+
+  panel:
+    image: ghcr.io/jwklijnsma/modelkeeper:${MK_VERSION:-latest}
+    build: { context: .., target: panel }
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment: &panel-env
+      APP_URL: ${MK_PANEL_URL:?set MK_PANEL_URL in deploy/.env}
+      MK_ADMIN_EMAIL: ${MK_ADMIN_EMAIL:?set MK_ADMIN_EMAIL in deploy/.env}
+      MK_ADMIN_PASSWORD: ${MK_ADMIN_PASSWORD:?set MK_ADMIN_PASSWORD in deploy/.env}
+      MK_REQUIRE_2FA: ${MK_REQUIRE_2FA:-false}
+      MK_REGISTRY_URL: http://registry:5001
+      MK_REGISTRY_TOKEN: ${MK_REGISTRY_TOKEN:?set MK_REGISTRY_TOKEN in deploy/.env}
+      MK_PUBLIC_URL: ${MK_PUBLIC_URL:?set MK_PUBLIC_URL in deploy/.env}
+    volumes: [panel:/data]
+    ports: ["${MK_PANEL_PORT:-8080}:8080"]
+    depends_on: [registry]
+
+  scheduler:
+    image: ghcr.io/jwklijnsma/modelkeeper:${MK_VERSION:-latest}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["schedule"]
+    healthcheck: { disable: true }
+    environment: *panel-env
+    volumes: [panel:/data]
+    depends_on: [panel]
+
+volumes:
+  models:
+  panel:

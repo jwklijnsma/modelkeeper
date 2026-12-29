@@ -1,0 +1,150 @@
+{{- $name := printf "%s-registry" (include "mk.name" .) }}
+{{- $r := .Values.registry }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "mk.labels" . | nindent 4 }}
+    app.kubernetes.io/component: registry
+spec:
+  replicas: 1               # uploads and cache downloads live in one process
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: {{- include "mk.selector" . | nindent 6 }}
+      app.kubernetes.io/component: registry
+  template:
+    metadata:
+      labels: {{- include "mk.selector" . | nindent 8 }}
+        app.kubernetes.io/component: registry
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {{- include "mk.podSecurity" . | nindent 8 }}
+      {{- include "mk.placement" . | nindent 6 }}
+      containers:
+        - name: registry
+          image: "{{ $r.image.repository }}:{{ default .Chart.AppVersion $r.image.tag }}"
+          imagePullPolicy: {{ $r.image.pullPolicy }}
+          env:
+            - name: MK_REGISTRY_TOKEN
+              valueFrom: { secretKeyRef: { name: {{ include "mk.secret" . }}, key: registry-token } }
+            - name: MK_PUBLIC_URL
+              value: {{ required "registry.publicUrl is required" $r.publicUrl | quote }}
+            - name: MK_GC_GRACE_HOURS
+              value: {{ $r.gc.graceHours | quote }}
+            - name: MK_GC_INTERVAL_HOURS
+              value: {{ $r.gc.intervalHours | quote }}
+          ports:
+            - { name: http, containerPort: 5000 }
+            - { name: admin, containerPort: 5001 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 20
+          securityContext: {{- include "mk.containerSecurity" . | nindent 12 }}
+          resources: {{- toYaml $r.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ default $name $r.persistence.existingClaim }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "mk.labels" . | nindent 4 }}
+  {{- with $r.service.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ $r.service.type }}
+  {{- with $r.service.loadBalancerIP }}
+  loadBalancerIP: {{ . | quote }}
+  {{- end }}
+  selector: {{- include "mk.selector" . | nindent 4 }}
+    app.kubernetes.io/component: registry
+  ports:
+    - { name: http, port: {{ $r.service.port }}, targetPort: http }
+---
+# The admin API and the metrics, for inside the cluster only.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-admin
+  labels: {{- include "mk.labels" . | nindent 4 }}
+    app.kubernetes.io/component: registry-admin
+spec:
+  type: ClusterIP
+  selector: {{- include "mk.selector" . | nindent 4 }}
+    app.kubernetes.io/component: registry
+  ports:
+    - { name: admin, port: 5001, targetPort: admin }
+{{- if not $r.persistence.existingClaim }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}
+  labels: {{- include "mk.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with $r.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $r.persistence.size }}
+{{- end }}
+{{- if $r.ingress.enabled }}
+---
+{{ include "mk.ingress" (dict "root" . "name" $name "ingress" $r.ingress) }}
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels: {{- include "mk.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "mk.selector" . | nindent 6 }}
+      app.kubernetes.io/component: registry
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { port: 5000, protocol: TCP }
+    - from:
+        - podSelector:
+            matchLabels: {{- include "mk.selector" . | nindent 14 }}
+              app.kubernetes.io/component: panel
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.monitoringNamespace }}
+      ports:
+        - { port: 5001, protocol: TCP }
+{{- end }}
+{{- if .Values.metrics.serviceMonitor.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}
+  labels: {{- include "mk.labels" . | nindent 4 }}
+    {{- with .Values.metrics.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels: {{- include "mk.selector" . | nindent 6 }}
+      app.kubernetes.io/component: registry-admin
+  endpoints:
+    - port: admin
+      path: /metrics
+      interval: {{ .Values.metrics.serviceMonitor.interval }}
+{{- end }}

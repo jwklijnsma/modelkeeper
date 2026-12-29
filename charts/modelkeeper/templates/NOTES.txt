@@ -1,0 +1,14 @@
+Modelkeeper is starting.
+
+GUI:      {{ .Values.panelUrl }}
+Sign in:  {{ .Values.admin.email }}
+{{- if and (not .Values.admin.password) (not .Values.existingSecret) }}
+Password (generated):
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "mk.name" . }} -o jsonpath='{.data.admin-password}' | base64 -d; echo
+{{- end }}
+{{- if .Values.security.require2fa }}
+You are asked to set up two-factor authentication at the first sign-in.
+{{- end }}
+
+Registry: {{ .Values.registry.publicUrl }}
+  kubectl -n {{ .Release.Namespace }} get svc {{ include "mk.name" . }}-registry

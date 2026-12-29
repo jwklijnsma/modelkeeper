@@ -1,0 +1,45 @@
+[workspace]
+members = ["registry"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+repository = "https://github.com/jwklijnsma/modelkeeper"
+
+# The web GUI, built with Laravel for Rust. The registry itself is the crate in registry/.
+[package]
+name = "modelkeeper"
+version = "0.1.0"
+description = "Private registry and cache for Ollama models, with a web GUI"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+# Laravel expects the library of an application to be called `app`.
+[lib]
+name = "app"
+
+[dependencies]
+getrandom = { version = "0.3", features = ["std"] }
+hex = "0.4"
+laravel-rust = { version = "0.7", features = ["database-sqlite", "database-postgres"] }
+mimalloc = "0.1"
+modelkeeper-registry = { path = "registry" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+tracing = "0.1"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+strip = true

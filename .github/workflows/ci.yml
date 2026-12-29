@@ -1,0 +1,96 @@
+name: ci
+
+# Tests modelkeeper: formatting, clippy, the unit and feature tests of both programs, the
+# registry from the outside with a client that behaves like Ollama, shell scripts and the chart.
+# No secrets; safe for every push and pull request.
+# The images and the end-to-end test with real Ollama servers are in docker.yml.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # Called by release.yml, so a release is only tagged on a commit that passes.
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to check
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ inputs.ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rust:
+    runs-on: ${{ vars.MODELKEEPER_RUNNER == 'self-hosted' && !github.event.pull_request.head.repo.fork && fromJSON('["self-hosted","projects"]') || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+          rustc --version
+          echo "week=$(date +%G-%V)" >> "$GITHUB_ENV"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: rust-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-${{ env.week }}
+          restore-keys: rust-${{ runner.os }}-
+      - name: Formatting
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Unit and feature tests
+        run: cargo test --locked --workspace
+      - name: The registry from the outside
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q cryptography==51.0.1
+          cargo build --locked -p modelkeeper-registry
+          "$RUNNER_TEMP/venv/bin/python" registry/tests/test_registry.py -v
+
+  shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - name: shellcheck
+        run: shellcheck docker/*.sh tests/e2e/*.sh
+
+  chart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - name: helm lint
+        run: helm lint --strict charts/modelkeeper
+      - name: Render and validate against the Kubernetes API schemas
+        run: |
+          set -euo pipefail
+          curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz | tar -xz -C /tmp kubeconform
+          render() { helm template test charts/modelkeeper "$@" | /tmp/kubeconform -strict -summary -skip ServiceMonitor -kubernetes-version 1.31.0; }
+          render
+          render --set registry.ingress.enabled=true --set panel.ingress.enabled=true --set metrics.serviceMonitor.enabled=true
+          render --set panel.database.type=postgres --set panel.database.url=postgres://u:p@db/mk --set networkPolicy.enabled=false
+          render --set existingSecret=mine --set registry.persistence.existingClaim=models --set panel.persistence.existingClaim=panel
+      - name: Settings that cannot work are refused
+        run: |
+          if helm template test charts/modelkeeper --set panel.database.type=postgres >/dev/null 2>&1; then
+            echo "::error::postgres without a URL should have been refused"; exit 1
+          fi

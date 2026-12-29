@@ -1,0 +1,28 @@
+{% extends "layouts.app" %}
+{% block title %}Users{% endblock %}
+{% block lead %}<p class="muted">Who can sign in to this panel, and what they may do.</p>{% endblock %}
+{% block actions %}<a class="btn primary" href="/users/create">Add a user</a>{% endblock %}
+{% block content %}
+<div class="card flush"><div class="table-wrap"><table>
+  <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Two-factor</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr>
+      <td><b>{{ u.user.name }}</b></td><td>{{ u.user.email }}</td><td><span class="badge info">{{ u.user.role }}</span></td>
+      <td>{% if u.two_factor %}<span class="badge ok">On</span>{% else %}<span class="badge warn">Off</span>{% endif %}</td>
+      <td>{% if u.user.active %}<span class="badge ok">Active</span>{% else %}<span class="badge bad">Disabled</span>{% endif %}</td>
+      <td class="nowrap">{{ u.user.last_login_at|for_humans if u.user.last_login_at else "never" }}</td>
+      <td class="right"><a href="/users/{{ u.user.id }}/edit">Edit</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div></div>
+<div class="card">
+  <h2>Roles</h2>
+  <dl class="kv">
+    <dt>viewer</dt><dd>Reads everything, changes nothing.</dd>
+    <dt>operator</dt><dd>Manages models, projects, clients and servers.</dd>
+    <dt>admin</dt><dd>Everything an operator does, plus users and the audit log.</dd>
+  </dl>
+</div>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "layouts.app" %}
+{% block head %}{% if running %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block title %}Transfers{% endblock %}
+{% block lead %}<p class="muted">Models on their way between the registry and your servers.</p>{% endblock %}
+{% block content %}
+<div class="card flush">
+  {% if transfers %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Model</th><th>Direction</th><th>State</th><th>Progress</th><th>Started</th><th></th></tr></thead>
+    <tbody>
+    {% for t in transfers %}
+      <tr>
+        <td class="content"><b>{{ t.model }}</b></td>
+        <td class="nowrap">{% if t.kind == "pull" %}registry → {{ t.server.name }}{% else %}{{ t.server.name }} → registry{% endif %}</td>
+        <td>{% set kind = {"done": "ok", "failed": "bad", "running": "info"} %}<span class="badge {{ kind[t.state]|default("") }}">{{ t.state }}</span></td>
+        <td>{% if t.total %}<progress max="{{ t.total }}" value="{{ t.completed }}"></progress> <span class="small nowrap">{{ t.completed|bytes }} of {{ t.total|bytes }}</span>{% endif %}<div class="muted small content">{{ t.status }}</div></td>
+        <td class="nowrap">{{ t.created_at|for_humans }}<div class="muted small">{{ t.started_by or "" }}</div></td>
+        <td class="right">{% if can_edit and t.state == "running" %}<form method="POST" action="/transfers/{{ t.id }}/cancel" class="inline">{{ csrf_field() }}<button class="link danger">Cancel</button></form>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<div class="empty">Nothing yet. Open a model and choose the servers it should go to.</div>{% endif %}
+</div>
+{% endblock %}

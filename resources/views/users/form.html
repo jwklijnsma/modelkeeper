@@ -1,0 +1,36 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}{{ "Edit " ~ user.email if user else "Add a user" }}{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <form method="POST" action="{{ "/users/" ~ user.id if user else "/users" }}">
+    {{ ui.csrf("PUT" if user) }}
+    {{ ui.field("name", "Name", user.name if user else "", required=true) }}
+    {{ ui.field("email", "Email", user.email if user else "", type="email", required=true) }}
+    <div class="field">
+      <label for="role">Role</label>
+      <select id="role" name="role">{% for role in ["viewer", "operator", "admin"] %}<option{{ " selected" if role == old("role", user.role if user else "viewer") }}>{{ role }}</option>{% endfor %}</select>
+    </div>
+    <div class="row">
+      {{ ui.field("password", "New password" if user else "Password", type="password", required=not user, autocomplete="new-password", hint="At least 12 characters." ~ (" Leave empty to keep the current one." if user else "")) }}
+      {{ ui.field("password_confirmation", "Repeat", type="password", required=not user, autocomplete="new-password") }}
+    </div>
+    {% if user %}{{ ui.check("active", "Active", "Disabled accounts cannot sign in and are signed out at once.", user.active) }}{% endif %}
+    <div class="actions"><button class="btn primary">{{ "Save" if user else "Add user" }}</button><a class="btn" href="/users">Cancel</a></div>
+  </form>
+</div>
+{% if user %}
+<div class="two">
+  <div class="card">
+    <h2>Reset two-factor authentication</h2>
+    <p class="muted">For a lost phone. Two-factor is {{ "on" if two_factor else "off" }}.</p>
+    <form method="POST" action="/users/{{ user.id }}/reset-two-factor" data-confirm="Reset two-factor authentication of {{ user.email }}?">{{ csrf_field() }}<button class="btn"{{ " disabled" if not two_factor }}>Reset two-factor</button></form>
+  </div>
+  <div class="card">
+    <h2>Delete this user</h2>
+    <p class="muted">The audit log keeps the entries of this user.</p>
+    <form method="POST" action="/users/{{ user.id }}" data-confirm="Delete {{ user.email }}?">{{ ui.csrf("DELETE") }}<button class="btn danger">Delete user</button></form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

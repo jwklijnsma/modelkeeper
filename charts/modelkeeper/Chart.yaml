@@ -1,0 +1,11 @@
+apiVersion: v2
+name: modelkeeper
+description: Private registry and cache for Ollama models, with a web GUI
+type: application
+version: 0.1.0
+appVersion: "latest"
+home: https://jwklijnsma.github.io/modelkeeper/
+sources:
+  - https://github.com/jwklijnsma/modelkeeper
+keywords: [ollama, registry, llm, models, cache]
+kubeVersion: ">=1.26.0-0"

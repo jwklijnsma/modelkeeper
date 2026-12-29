@@ -1,0 +1,39 @@
+{% extends "layouts.app" %}
+{% block title %}Models{% endblock %}
+{% block lead %}<p class="muted">Everything in the registry, newest first.</p>{% endblock %}
+{% block actions %}
+<form method="GET" action="/models" class="actions">
+  <select class="access" name="project" aria-label="Project"><option value="">All projects</option>{% for name in projects %}<option{{ " selected" if name == project }}>{{ name }}</option>{% endfor %}</select>
+  <input type="search" class="access" name="q" value="{{ q }}" placeholder="Name" aria-label="Name">
+  <button class="btn">Filter</button>
+</form>
+{% endblock %}
+{% block content %}
+<div class="card flush">
+  {% if models %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Model</th><th>Tags</th><th>Kind</th><th>Size</th><th>Pulls</th><th>Changed</th><th>Last pull</th></tr></thead>
+    <tbody>
+    {% for m in models %}
+      <tr>
+        <td><a href="/models/{{ m.project }}/{{ m.model }}"><b>{{ m.model }}</b></a><div class="muted small">{{ m.project }}</div></td>
+        <td>{% for t in m.tags[:4] %}<a class="badge" href="/models/{{ m.project }}/{{ m.model }}/{{ t.tag }}">{{ t.tag }}</a> {% endfor %}{% if m.tags|length > 4 %}<span class="muted small">+{{ m.tags|length - 4 }}</span>{% endif %}</td>
+        <td class="nowrap">{{ m.tags[0].parameters or "" }} {{ m.tags[0].quantization or "" }}<div class="muted small">{{ m.tags[0].family or "" }}</div></td>
+        <td class="nowrap">{{ m.bytes|bytes }}</td>
+        <td>{{ m.pulls }}</td>
+        <td class="nowrap">{{ m.pushed_at|ago }}</td>
+        <td class="nowrap">{{ m.pulled_at|ago }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% elif q or project %}<div class="empty">No model matches this filter.</div>
+  {% else %}
+  <div class="empty">
+    <p>No models yet. Pull one through the cache:</p>
+    <p><code>ollama pull {{ host }}/library/qwen3:0.6b --insecure</code></p>
+    <p>or store one that a server already has: <a href="/servers">Servers</a>.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

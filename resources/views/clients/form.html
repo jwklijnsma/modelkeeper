@@ -1,0 +1,46 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}{{ "Edit " ~ client.name if client else ("Add a token" if kind == "token" else "Add an Ollama server") }}{% endblock %}
+{% block content %}
+<form method="POST" action="{{ "/clients/" ~ client.id if client else "/clients" }}">
+  {{ ui.csrf("PUT" if client) }}
+  <div class="card">
+    {% if not client %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+    {{ ui.field("name", "Name", client.name if client else "", required=true, placeholder="gpu-1" if kind == "ollama" else "ci") }}
+    {% if kind == "ollama" %}
+    <div class="field">
+      <label for="public_key">Public key</label>
+      <textarea id="public_key" name="public_key" class="mono" required placeholder="ssh-ed25519 AAAA...">{{ old("public_key", key) }}</textarea>
+      <div class="hint">The content of <code>id_ed25519.pub</code> on that server: <code>~/.ollama/</code> for the user Ollama runs as, <code>/usr/share/ollama/.ollama/</code> for the Linux service, <code>/root/.ollama/</code> in the container.</div>
+    </div>
+    {% elif not client %}<p class="muted">For oras, skopeo and scripts. You see the token once, after adding it.</p>{% endif %}
+    {% if client %}{{ ui.check("active", "Active", "A disabled client loses its access at once.", client.active) }}{% endif %}
+  </div>
+  <div class="card flush">
+    <div class="card-head"><h2>Projects</h2></div>
+    {% if projects %}
+    <table><tbody>
+      {% for p in projects %}<tr><td><b>{{ p.name }}</b>{% if p.public %} <span class="badge">Public: pull is always allowed</span>{% endif %}</td><td class="right">{{ ui.access(p.id, p.name, access[p.id|string]|default(""), push=(p.kind != "cache")) }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<div class="empty">No projects yet.</div>{% endif %}
+  </div>
+  <div class="actions"><button class="btn primary">{{ "Save" if client else "Add" }}</button><a class="btn" href="/clients">Cancel</a></div>
+</form>
+{% if client %}
+<div class="sep"></div>
+<div class="two">
+  {% if kind == "token" %}
+  <div class="card">
+    <h2>New token</h2>
+    <p class="muted">Replaces the current token, which stops working at once.</p>
+    <form method="POST" action="/clients/{{ client.id }}/token" data-confirm="Replace the token of {{ client.name }}?">{{ csrf_field() }}<button class="btn">Issue a new token</button></form>
+  </div>
+  {% endif %}
+  <div class="card">
+    <h2>Delete this client</h2>
+    <p class="muted">It keeps access to public projects only.</p>
+    <form method="POST" action="/clients/{{ client.id }}" data-confirm="Delete {{ client.name }}?">{{ ui.csrf("DELETE") }}<button class="btn danger">Delete client</button></form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}{{ info.project }}/{{ info.model }}{% endblock %}
+{% block lead %}<p class="muted">{{ info.bytes|bytes }} · {{ info.pulls }} pulls{% if settings and settings.kind == "cache" %} · cached from {{ settings.upstream_url }}{% endif %}</p>{% endblock %}
+{% block actions %}<a class="btn" href="/models">All models</a>{% endblock %}
+{% block content %}
+<div class="card flush"><div class="table-wrap"><table>
+  <thead><tr><th>Tag</th><th>Kind</th><th>Size</th><th>Digest</th><th>Changed</th><th>By</th><th>Pulls</th><th>Last pull</th></tr></thead>
+  <tbody>
+  {% for t in info.tags %}
+    <tr>
+      <td><a href="/models/{{ info.project }}/{{ info.model }}/{{ t.tag }}"><b>{{ t.tag }}</b></a></td>
+      <td class="nowrap">{{ t.parameters or "" }} {{ t.quantization or "" }}</td>
+      <td class="nowrap">{{ t.size|bytes }}{% if t.stored < t.size %}<div class="muted small">{{ t.stored|bytes }} cached</div>{% endif %}</td>
+      <td class="mono small">{{ t.digest|short_digest }}</td>
+      <td class="nowrap">{{ t.pushed_at|ago }}</td><td>{{ t.pushed_by or "-" }}</td><td>{{ t.pulls }}</td><td class="nowrap">{{ t.pulled_at|ago }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div></div>
+{% if can_edit %}
+<div class="card">
+  <h2>Delete this model</h2>
+  <p class="muted">Deletes all its tags. Servers that have the model keep it.</p>
+  <form method="POST" action="/models/{{ info.project }}/{{ info.model }}" data-confirm="Delete {{ info.project }}/{{ info.model }} with all its tags?">{{ ui.csrf("DELETE") }}<button class="btn danger">Delete model</button></form>
+</div>
+{% endif %}
+{% endblock %}

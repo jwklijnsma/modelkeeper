@@ -1,0 +1,18 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}Activity{% endblock %}
+{% block lead %}<p class="muted">The last pulls and pushes, newest first.</p>{% endblock %}
+{% block content %}
+<div class="card flush">
+  {% if events %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>What</th><th>Model</th><th>Client</th><th>From</th></tr></thead>
+    <tbody>
+    {% for e in events %}
+      <tr><td class="nowrap">{{ e.at|ago }}</td><td>{{ ui.event(e.action) }}</td><td class="content">{{ e.project }}/{{ e.model }}{{ ":" ~ e.tag if e.tag }}</td><td>{{ e.client or "-" }}</td><td class="mono small">{{ e.ip or "-" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<div class="empty">Nothing was pulled or pushed yet.</div>{% endif %}
+</div>
+{% endblock %}
